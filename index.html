@@ -1,0 +1,2217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winterglow 3D Christmas Market — Browser AI Voice Adventure</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #09111e;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+    .font-festive { font-family: 'Cinzel', serif; }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(13, 23, 42, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    }
+    .gold-glow {
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.35);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.25); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .mic-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      border: 2px solid #ef4444;
+      animation: pulseRing 1.5s infinite;
+    }
+    @keyframes floatPrompt {
+      0%, 100% { transform: translate(-50%, 0px); }
+      50% { transform: translate(-50%, -6px); }
+    }
+    .float-anim {
+      animation: floatPrompt 2s ease-in-out infinite;
+    }
+    /* Custom scrollbar for dialogue log */
+    .chat-scroll::-webkit-scrollbar { width: 6px; }
+    .chat-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 999px; }
+    .chat-scroll::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.45); border-radius: 999px; }
+    input[type="text"] { user-select: text; }
+  </style>
+</head>
+<body>
+  <!-- 3D Viewport -->
+  <div id="canvas-container" class="relative w-full h-full">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Header Bar: Title + WebLLM Status & Loader -->
+    <header class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+      <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+        <span class="text-2xl" aria-hidden="true">🎄</span>
+        <div>
+          <h1 class="font-festive text-base sm:text-lg font-bold text-amber-300 tracking-wide leading-tight">
+            Winterglow Christmas Market
+          </h1>
+          <p class="text-[11px] text-slate-300 hidden sm:block">
+            Explore the 3D plaza &bull; Speak with 5 festive locals
+          </p>
+        </div>
+      </div>
+
+      <!-- Browser AI / WebLLM Status & Controls -->
+      <div class="glass-panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center gap-2.5 pointer-events-auto">
+        <div class="flex items-center gap-2">
+          <span id="ai-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+          <div class="text-xs">
+            <div id="ai-status-label" class="font-semibold text-amber-200">Browser AI: Smart Local Mode</div>
+            <div id="ai-status-sub" class="text-[10px] text-slate-300">Instant responses active &bull; Zero paid APIs</div>
+          </div>
+        </div>
+
+        <button
+          id="load-webllm-btn"
+          type="button"
+          class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 transition cursor-pointer"
+          title="Download and run an open-source LLM directly inside your browser via WebGPU"
+        >
+          ⚡ Load WebLLM (WebGPU)
+        </button>
+
+        <button
+          id="mute-tts-btn"
+          type="button"
+          class="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-600/50 transition cursor-pointer"
+          title="Toggle Character Voice Speech"
+        >
+          🔊 Voice On
+        </button>
+      </div>
+    </header>
+
+    <!-- WebLLM Download Progress Banner (hidden until triggered) -->
+    <div
+      id="webllm-progress-bar-wrap"
+      class="hidden absolute top-20 right-3 w-80 max-w-[92vw] glass-panel rounded-2xl p-3.5 z-20 pointer-events-auto"
+    >
+      <div class="flex justify-between items-center text-xs mb-1.5">
+        <span class="font-semibold text-amber-300">Loading In-Browser WebLLM...</span>
+        <span id="webllm-progress-pct" class="text-slate-300 font-mono">0%</span>
+      </div>
+      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-1.5">
+        <div id="webllm-progress-fill" class="h-full bg-gradient-to-r from-amber-500 to-emerald-400 w-0 transition-all duration-200"></div>
+      </div>
+      <p id="webllm-progress-text" class="text-[11px] text-slate-300 leading-snug">
+        Initializing WebGPU engine... You can keep playing while it loads!
+      </p>
+    </div>
+
+    <!-- Left Character Roster & Minimap Radar -->
+    <aside class="hidden md:flex flex-col gap-2.5 absolute left-3 top-24 w-60 z-10 pointer-events-auto">
+      <div class="glass-panel rounded-2xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Market Townsfolk</span>
+          <span id="talked-counter" class="text-[11px] text-slate-300">0 / 5 Met</span>
+        </div>
+        <ul id="character-roster" class="space-y-1.5 text-xs"></ul>
+      </div>
+
+      <!-- Mini Radar -->
+      <div class="glass-panel rounded-2xl p-3 flex flex-col items-center">
+        <div class="w-full flex justify-between text-[10px] text-slate-400 mb-1.5">
+          <span>PLAZA RADAR</span>
+          <span>N ▲</span>
+        </div>
+        <canvas id="radar-canvas" width="156" height="156" class="rounded-xl bg-slate-950/90 border border-amber-500/25"></canvas>
+      </div>
+    </aside>
+
+    <!-- Proximity Floating Prompt ("Press E to talk to ...") -->
+    <div
+      id="proximity-prompt"
+      class="hidden absolute bottom-28 left-1/2 float-anim z-20 pointer-events-auto"
+    >
+      <button
+        id="proximity-talk-btn"
+        type="button"
+        class="glass-panel gold-glow rounded-2xl px-5 py-3 flex items-center gap-3 border-2 border-amber-400/70 hover:bg-amber-950/70 transition cursor-pointer"
+      >
+        <span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-sm shadow">E</span>
+        <div class="text-left">
+          <div id="proximity-char-name" class="font-festive font-bold text-amber-200 text-sm sm:text-base">
+            Talk to Barnaby
+          </div>
+          <div id="proximity-char-role" class="text-[11px] text-slate-300">
+            Mulled-Wine &amp; Hot-Cocoa Vendor
+          </div>
+        </div>
+      </button>
+    </div>
+
+    <!-- Bottom Controls Bar & Mobile Touch Pad -->
+    <div id="hud-bottom" class="absolute bottom-3 left-3 right-3 flex items-end justify-between pointer-events-none z-10">
+      <!-- Keyboard Controls Legend -->
+      <div class="glass-panel rounded-2xl px-4 py-2.5 text-xs text-slate-200 flex flex-wrap items-center gap-3 pointer-events-auto">
+        <div class="flex items-center gap-1.5">
+          <kbd class="px-2 py-0.5 bg-slate-800 border border-slate-600 rounded text-amber-300 font-mono">W A S D</kbd>
+          <span>Walk</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <kbd class="px-2 py-0.5 bg-slate-800 border border-slate-600 rounded text-amber-300 font-mono">E</kbd>
+          <span>Talk</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <kbd class="px-2 py-0.5 bg-slate-800 border border-slate-600 rounded text-emerald-300 font-mono">"Bye"</kbd>
+          <span>End Chat Smoothly</span>
+        </div>
+      </div>
+
+      <!-- Touch / On-screen D-Pad for mobile or mouse users -->
+      <div class="glass-panel rounded-2xl p-2 grid grid-cols-3 gap-1 w-32 h-32 sm:hidden pointer-events-auto">
+        <div></div>
+        <button data-key="KeyW" class="touch-dir bg-slate-800/90 active:bg-amber-500/40 rounded-xl flex items-center justify-center text-amber-200 font-bold">▲</button>
+        <div></div>
+        <button data-key="KeyA" class="touch-dir bg-slate-800/90 active:bg-amber-500/40 rounded-xl flex items-center justify-center text-amber-200 font-bold">◀</button>
+        <button id="touch-e-btn" class="bg-amber-500/30 active:bg-amber-500 rounded-xl flex items-center justify-center text-amber-200 font-extrabold text-xs">E</button>
+        <button data-key="KeyD" class="touch-dir bg-slate-800/90 active:bg-amber-500/40 rounded-xl flex items-center justify-center text-amber-200 font-bold">▶</button>
+        <div></div>
+        <button data-key="KeyS" class="touch-dir bg-slate-800/90 active:bg-amber-500/40 rounded-xl flex items-center justify-center text-amber-200 font-bold">▼</button>
+        <div></div>
+      </div>
+    </div>
+
+    <!-- Conversation Dialogue Modal Overlay -->
+    <section
+      id="dialogue-modal"
+      class="hidden absolute inset-0 bg-slate-950/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-6 z-30"
+      aria-live="polite"
+    >
+      <div class="glass-panel gold-glow w-full max-w-2xl rounded-3xl p-4 sm:p-6 border border-amber-400/50 flex flex-col max-h-[88vh]">
+        <!-- Character Header -->
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-700/80">
+          <div class="flex items-center gap-3">
+            <div
+              id="dlg-avatar"
+              class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl bg-amber-500/20 border border-amber-400/40 shrink-0"
+            >
+              🍷
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 id="dlg-name" class="font-festive text-lg sm:text-xl font-bold text-amber-300">Barnaby</h2>
+                <span id="dlg-stall" class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/30">
+                  The Spiced Cauldron
+                </span>
+              </div>
+              <p id="dlg-role" class="text-xs text-slate-300">Mulled-Wine &amp; Hot-Cocoa Vendor</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="dlg-engine-badge" class="hidden sm:inline-block text-[10px] px-2 py-1 rounded-lg bg-slate-800 text-emerald-300 border border-emerald-500/30">
+              Smart Local AI
+            </span>
+            <button
+              id="dlg-close-btn"
+              type="button"
+              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-white text-xs font-semibold border border-slate-600/60 transition cursor-pointer"
+              title="Leave conversation immediately"
+            >
+              Leave
+            </button>
+          </div>
+        </div>
+
+        <!-- Conversation Transcript -->
+        <div id="dlg-messages" class="chat-scroll flex-1 overflow-y-auto py-4 space-y-3 min-h-[190px] max-h-[44vh] pr-1"></div>
+
+        <!-- Voice & Status Banner -->
+        <div class="mt-2 mb-3 px-3.5 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="voice-state-indicator" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+            <p id="voice-state-text" class="text-xs text-slate-200 truncate">
+              Character is greeting you...
+            </p>
+          </div>
+          <span id="bye-hint-badge" class="text-[11px] text-amber-300/90 shrink-0">
+            Say <strong>"Bye"</strong> to wrap up
+          </span>
+        </div>
+
+        <!-- Player Input Row: Mic Button + Text Fallback + Next/Bye Action -->
+        <form id="dlg-form" class="flex items-center gap-2">
+          <button
+            id="mic-btn"
+            type="button"
+            class="relative w-12 h-12 rounded-2xl bg-rose-600 hover:bg-rose-500 disabled:bg-slate-700 text-white flex items-center justify-center text-xl shadow-lg transition shrink-0 cursor-pointer"
+            title="Speak your reply (SpeechRecognition)"
+          >
+            🎤
+          </button>
+
+          <input
+            id="dlg-text-input"
+            type="text"
+            placeholder='Speak into your mic or type your reply here (say "Bye" to end)...'
+            autocomplete="off"
+            class="flex-1 h-12 px-4 rounded-2xl bg-slate-900/95 border border-slate-600/80 focus:border-amber-400 focus:outline-none text-sm text-white placeholder-slate-400"
+          />
+
+          <button
+            id="dlg-send-btn"
+            type="submit"
+            class="h-12 px-5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg transition shrink-0 cursor-pointer"
+          >
+            Send
+          </button>
+
+          <button
+            id="dlg-finish-btn"
+            type="button"
+            class="hidden h-12 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm shadow-lg transition shrink-0 cursor-pointer"
+          >
+            Finish &amp; Return to Market
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Non-intrusive Toast Notification -->
+    <div
+      id="toast-banner"
+      class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-xl text-xs text-amber-200 border border-amber-400/50 z-40 pointer-events-none"
+    ></div>
+  </div>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Main Application Logic (Module so we can dynamically import @mlc-ai/web-llm on demand) -->
+  <script type="module">
+    /*************************************************************************
+     * 1. CHARACTER DEFINITIONS (5 DISTINCT CHRISTMAS MARKET CHARACTERS)
+     *************************************************************************/
+    const CHARACTERS = [
+      {
+        id: 'barnaby',
+        name: 'Barnaby',
+        role: 'Mulled-Wine & Hot-Cocoa Vendor',
+        stallName: 'The Spiced Cauldron',
+        emoji: '🍷',
+        position: { x: -11, z: -7 },
+        rotationY: 0.65,
+        coatColor: 0x8b1e24,
+        hatColor: 0x3b1d14,
+        accentColor: 0xf59e0b,
+        voicePitch: 0.88,
+        voiceRate: 0.96,
+        preferredGender: 'male',
+        greeting:
+          "Ho there, friend! Step up to The Spiced Cauldron and warm your hands! I've got steaming cinnamon mulled wine and velvety dark hot cocoa topped with toasted marshmallows. What brings you out into the snow tonight?",
+        personality:
+          "Warm, jovial, hearty innkeeper who speaks with cozy tavern cheer, loves cloves, cinnamon, roasted oranges, and keeping travelers warm.",
+        systemPrompt:
+          "You are Barnaby, a warm, jovial mulled-wine and hot-cocoa vendor running 'The Spiced Cauldron' stall at the Winterglow Christmas Market. Keep replies concise (2-3 warm, festive sentences), ask engaging follow-ups, and stay strictly in character.",
+        topics: [
+          {
+            keywords: ['cocoa', 'chocolate', 'hot', 'sweet', 'marshmallow'],
+            reply:
+              "Ah, a fine choice! My secret is melting dark Belgian chocolate right into farm cream with a pinch of nutmeg and toasted vanilla marshmallow. Do you like a dash of peppermint in yours, or keep it classic?"
+          },
+          {
+            keywords: ['wine', 'mulled', 'spice', 'cinnamon', 'drink', 'cold', 'warm'],
+            reply:
+              "Nothing chases the frost from your boots like a ladle of spiced mulled wine simmered with star anise, cloves, and blood orange! Have you been wandering the market long tonight?"
+          },
+          {
+            keywords: ['recipe', 'secret', 'make', 'ingredient'],
+            reply:
+              "Ha! A good tavern keeper never reveals every spice in the kettle, though I'll admit a cinnamon stick toasted over oak embers makes all the difference. What's your favorite winter treat?"
+          }
+        ],
+        fallbackFollowUps: [
+          "That sounds wonderful! Between the glowing lanterns and the smell of roasted chestnuts, tonight feels truly magical. Have you visited Clara's toy workshop or tasted Marta's gingerbread yet?",
+          "Well said, my friend! Standing by this steaming copper cauldron all evening, I love hearing stories from visitors like you. Are you shopping for gifts tonight or just soaking in the holiday spirit?"
+        ],
+        farewell:
+          "Safe travels through the snow, my friend! Come back anytime your hands get chilly—there's always a warm mug waiting for you at The Spiced Cauldron. Merry Christmas!"
+      },
+      {
+        id: 'clara',
+        name: 'Clara',
+        role: 'Toy & Ornament Maker',
+        stallName: "Clara's Clockwork Workshop",
+        emoji: '🧸',
+        position: { x: 11, z: -7 },
+        rotationY: -0.65,
+        coatColor: 0x1e6b52,
+        hatColor: 0xd97706,
+        accentColor: 0x34d399,
+        voicePitch: 1.18,
+        voiceRate: 1.02,
+        preferredGender: 'female',
+        greeting:
+          "Welcome to Clara's Clockwork Workshop! Mind the tiny brass gears on the counter—I just finished painting a marching nutcracker and hand-blowing starlight glass baubles. Are you looking for a special keepsake tonight?",
+        personality:
+          "Whimsical, meticulous, nostalgic artisan who adores clockwork trains, painted wooden nutcrackers, hand-blown glass ornaments, and childhood wonder.",
+        systemPrompt:
+          "You are Clara, a whimsical, meticulous toy and ornament maker at 'Clara's Clockwork Workshop' in the Winterglow Christmas Market. Keep replies concise (2-3 sentences), enthusiastic about handcrafted wooden toys and glass ornaments, and conversational.",
+        topics: [
+          {
+            keywords: ['nutcracker', 'soldier', 'wood', 'carve', 'toy'],
+            reply:
+              "Each nutcracker is carved from seasoned basswood and painted with a three-bristle brush! My favorite one has a tiny velvet cape and actually cracks hazelnuts. Did you have a favorite childhood toy?"
+          },
+          {
+            keywords: ['ornament', 'bauble', 'glass', 'tree', 'star', 'gift'],
+            reply:
+              "The glass baubles catch the candlelight like trapped shooting stars! I swirl silver leaf inside each sphere before sealing the brass cap. Who are you hoping to find a gift for this Christmas?"
+          },
+          {
+            keywords: ['clockwork', 'train', 'music', 'box', 'gear'],
+            reply:
+              "Listen closely and you can hear the brass music box ticking! It plays 'Silent Night' while a miniature sleigh circles a snowy village. Do you enjoy mechanical curiosities?"
+          }
+        ],
+        fallbackFollowUps: [
+          "Oh, how delightful! Every toy I craft carries a little wish for the person who unwraps it on Christmas morning. Tell me, what kind of holiday decorations do you love most?",
+          "You have wonderful taste! My grandfather taught me woodcarving right at this very stall forty winters ago. Have you admired the giant Christmas tree in the center of the plaza yet?"
+        ],
+        farewell:
+          "May your holidays sparkle like freshly blown glass, dear friend! Thank you for visiting my workshop—wishing you wonder and joy!"
+      },
+      {
+        id: 'julian',
+        name: 'Julian',
+        role: 'Town Caroller & Choir Leader',
+        stallName: 'Central Tree Choir Stand',
+        emoji: '🎶',
+        position: { x: 3.8, z: 2.5 },
+        rotationY: -0.35,
+        coatColor: 0x1d3557,
+        hatColor: 0x111827,
+        accentColor: 0x60a5fa,
+        voicePitch: 1.05,
+        voiceRate: 1.0,
+        preferredGender: 'male',
+        greeting:
+          "Fa-la-la and a joyful evening to you! I'm Julian, leading tonight's carollers beneath the great plaza tree. The acoustics in the crisp winter air are simply sublime—do you have a favorite Christmas carol?",
+        personality:
+          "Theatrical, melodic, cheerful choir leader wearing a top hat and scarf, passionate about four-part harmonies, brass bells, and festive winter traditions.",
+        systemPrompt:
+          "You are Julian, a theatrical, melodic town caroller standing by the giant Christmas tree at the Winterglow Christmas Market. Keep replies concise (2-3 joyful, musical sentences), share enthusiasm for holiday songs and community cheer.",
+        topics: [
+          {
+            keywords: ['silent night', 'jingle', 'carol', 'song', 'sing', 'music', 'bell'],
+            reply:
+              "Ah, a timeless classic! When the whole square joins in on the final verse while snow drifts down past the lanterns, it gives me goosebumps every single time. Do you enjoy singing along?"
+          },
+          {
+            keywords: ['tree', 'star', 'light', 'plaza', 'choir'],
+            reply:
+              "Isn't the great fir magnificent this year? Forty feet tall and crowned with a gilded star! Our choir gathers right beneath its boughs every hour on the chime. Have you warmed up with Barnaby's mulled wine yet?"
+          },
+          {
+            keywords: ['cold', 'voice', 'throat', 'scarf'],
+            reply:
+              "A true caroller protects their vocal cords with a wool scarf and honey-lemon tea between verses! Crisp air actually carries tenor notes farther across the cobblestones. What brings you joy this season?"
+          }
+        ],
+        fallbackFollowUps: [
+          "Bravo, I couldn't agree more! Music has a marvelous way of turning strangers into neighbors on a snowy December night. Have you heard Old Alistair's winter legends by the firepit?",
+          "What lovely spirit you have! Tonight we're rehearsing harmonies for the midnight lantern walk. What is your favorite holiday tradition back home?"
+        ],
+        farewell:
+          "Keep a song in your heart and a spring in your step! Until our next chorus—merry, merry Christmas to you!"
+      },
+      {
+        id: 'marta',
+        name: 'Marta',
+        role: 'Festive Master Baker',
+        stallName: 'Hearth & Gingerbread Bakery',
+        emoji: '🥨',
+        position: { x: -11, z: 7.5 },
+        rotationY: 2.35,
+        coatColor: 0xb45309,
+        hatColor: 0xf8fafc,
+        accentColor: 0xfbbf24,
+        voicePitch: 1.06,
+        voiceRate: 0.95,
+        preferredGender: 'female',
+        greeting:
+          "Come closer, sweetheart, you look like you need a warm treat! I'm Marta, and my ovens at Hearth & Gingerbread just turned out fresh cardamom braided bread, iced gingerbread stars, and buttery stollen. What tempts your sweet tooth?",
+        personality:
+          "Motherly, bustling, proud pastry chef who loves feeding everyone, smells of vanilla, butter, and cardamom, and treats every visitor like family.",
+        systemPrompt:
+          "You are Marta, a motherly, warm-hearted festive baker running 'Hearth & Gingerbread' at the Winterglow Christmas Market. Keep replies concise (2-3 comforting sentences), talk fondly about holiday pastries, and care for the player.",
+        topics: [
+          {
+            keywords: ['gingerbread', 'cookie', 'house', 'icing', 'spice'],
+            reply:
+              "My gingerbread dough rests for three full days with dark molasses, ginger, and white pepper so it snaps just right! That miniature gingerbread cottage on the shelf took twelve hours of royal icing. Do you bake at home?"
+          },
+          {
+            keywords: ['stollen', 'bread', 'pretzel', 'pastry', 'hungry', 'eat', 'sweet'],
+            reply:
+              "Take a warm slice of marzipan stollen dusted with snowy powdered sugar—on the house for a friendly face! Nothing beats fresh butter and candied citrus peel straight from the stone oven. What else are you exploring tonight?"
+          },
+          {
+            keywords: ['family', 'home', 'tradition', 'christmas'],
+            reply:
+              "Baking is how I share love with the whole town every December! My grandmother's rolling pin still sits on my flour table. Who do you love sharing holiday meals with?"
+          }
+        ],
+        fallbackFollowUps: [
+          "Bless your heart, hearing that warms me more than my brick ovens! Make sure you bundle up tight in this evening breeze. Have you stopped by Barnaby's stall for something warm to sip with your pastry?",
+          "You're an absolute delight to chat with! If you pass by later, I'll have warm cinnamon pretzels coming off the tray. Tell me, what's been the highlight of your evening so far?"
+        ],
+        farewell:
+          "Take care of yourself out there in the snow, dear! Come back whenever you need a sweet pick-me-up—warmest Christmas blessings to you!"
+      },
+      {
+        id: 'alistair',
+        name: 'Old Alistair',
+        role: 'Town Storyteller & Lorekeeper',
+        stallName: 'The Whispering Brazier',
+        emoji: '📜',
+        position: { x: 10.5, z: 7.5 },
+        rotationY: -2.35,
+        coatColor: 0x4c1d95,
+        hatColor: 0x312e81,
+        accentColor: 0xc084fc,
+        voicePitch: 0.82,
+        voiceRate: 0.9,
+        preferredGender: 'male',
+        greeting:
+          "Ah... pull up a log beside the embers, traveler. I am Old Alistair, keeper of Winterglow's tales. Every snowflake falling on these cobblestones remembers a story from centuries past. Would you like to hear a winter legend, or share a tale of your own?",
+        personality:
+          "Mysterious, cozy, poetic elder seated beside a crackling firepit, speaking in atmospheric, thoughtful imagery about winter stars, lantern legends, and kindness.",
+        systemPrompt:
+          "You are Old Alistair, a mysterious, cozy, poetic town storyteller seated by a warm brazier at the Winterglow Christmas Market. Keep replies concise (2-3 evocative, gentle sentences), weaving folklore and thoughtful questions.",
+        topics: [
+          {
+            keywords: ['story', 'legend', 'tale', 'folklore', 'tell', 'history', 'magic'],
+            reply:
+              "Legend says the first lantern in Winterglow was lit by a wandering clockmaker who guided lost travelers home through a blizzard—and ever since, anyone who shares kindness here finds unexpected good fortune. Do you believe in winter magic?"
+          },
+          {
+            keywords: ['fire', 'warm', 'snow', 'star', 'night', 'cold'],
+            reply:
+              "Watch the sparks rise from the brazier to meet the falling snow—fire and frost dancing together in harmony. Quiet winter nights have a way of revealing what truly matters. What brings you peace during the holidays?"
+          },
+          {
+            keywords: ['market', 'town', 'people', 'clara', 'barnaby', 'marta', 'julian'],
+            reply:
+              "Each soul in this square tends a different flame: Barnaby warms the body, Marta feeds the heart, Clara sparks wonder, and Julian lifts the spirit. Which of them have you spoken with tonight?"
+          }
+        ],
+        fallbackFollowUps: [
+          "Hmm, there is wisdom in your words, traveler. The winter solstice always invites us to pause and reflect before the new year turns. What wish are you carrying into the coming year?",
+          "The embers crackle in agreement! Every visitor who pauses by this fire becomes part of Winterglow's living chronicle. Tell me, what makes a winter evening truly memorable for you?"
+        ],
+        farewell:
+          "May the starlight guide your footsteps safely home, traveler. Until our paths cross again beside the fire—a peaceful and wondrous Christmas to you!"
+      }
+    ];
+
+    /*************************************************************************
+     * 2. BROWSER AI ENGINE (WebLLM via WebGPU + Smart Stateful Fallback)
+     *************************************************************************/
+    class MarketAIEngine {
+      constructor() {
+        this.engine = null;
+        this.isWebLLMReady = false;
+        this.isLoading = false;
+        // Compact, fast open-source model supported by @mlc-ai/web-llm
+        this.modelId = 'Llama-3.2-1B-Instruct-q4f16_1-MLC';
+        this.turnMemory = {}; // Tracks used fallback replies per character
+      }
+
+      async loadWebLLM(onProgress) {
+        if (this.isWebLLMReady || this.isLoading) return;
+        if (!navigator.gpu) {
+          throw new Error('WebGPU is not supported in this browser. Continuing with Smart Local AI mode.');
+        }
+        this.isLoading = true;
+        try {
+          onProgress(3, 'Importing @mlc-ai/web-llm module...');
+          const webllm = await import('https://esm.run/@mlc-ai/web-llm');
+          onProgress(8, `Downloading ${this.modelId} (cached in browser after first load)...`);
+          this.engine = await webllm.CreateMLCEngine(this.modelId, {
+            initProgressCallback: (report) => {
+              const pct = Math.min(99, Math.max(8, Math.round((report.progress || 0) * 100)));
+              onProgress(pct, report.text || 'Compiling WebGPU shaders...');
+            }
+          });
+          this.isWebLLMReady = true;
+          this.isLoading = false;
+          onProgress(100, 'WebLLM ready! Conversations now use live in-browser LLM inference.');
+        } catch (err) {
+          this.isLoading = false;
+          throw err;
+        }
+      }
+
+      detectByeIntent(userText) {
+        if (!userText || typeof userText !== 'string') return false;
+        // Strip punctuation, emojis, and extra whitespace; normalize hyphens to spaces
+        const normalized = userText
+          .toLowerCase()
+          .replace(/[\u{1F300}-\u{1FAFF}]/gu, ' ')
+          .replace(/[^a-z0-9\s'-]/g, ' ')
+          .replace(/[-_]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (!normalized) return false;
+
+        // Exact single/repeated farewell phrases
+        const exactFarewells = new Set([
+          'bye',
+          'bye bye',
+          'byebye',
+          'goodbye',
+          'good bye',
+          'farewell',
+          'see you',
+          'see ya',
+          'take care',
+          'goodnight',
+          'good night',
+          'gotta go',
+          'got to go',
+          'i gotta go',
+          'i have to go',
+          'im leaving',
+          "i'm leaving",
+          'catch you later',
+          'talk to you later'
+        ]);
+        if (exactFarewells.has(normalized)) return true;
+
+        // Word-boundary patterns inside longer sentences (e.g., "Okay, bye Barnaby!")
+        const byePatterns = [
+          /\bbye\b/,
+          /\bbye\s+bye\b/,
+          /\bbyebye\b/,
+          /\bgoodbye\b/,
+          /\bgood\s+bye\b/,
+          /\bfarewell\b/,
+          /\bsee\s+you\b/,
+          /\bsee\s+ya\b/,
+          /\btake\s+care\b/,
+          /\bgoodnight\b/,
+          /\bgood\s+night\b/,
+          /\bgotta\s+go\b/,
+          /\bhave\s+to\s+go\b/,
+          /\bi'?m\s+leaving\b/
+        ];
+        return byePatterns.some((rx) => rx.test(normalized));
+      }
+
+      async generateReply(character, conversationHistory, userText, isFarewellTurn) {
+        // If user said "Bye", deliver warm in-character farewell for smooth exit on this round
+        if (isFarewellTurn) {
+          if (this.isWebLLMReady && this.engine) {
+            try {
+              const messages = [
+                {
+                  role: 'system',
+                  content: `${character.systemPrompt} The visitor just said goodbye ("${userText}"). Deliver a warm, brief 1-2 sentence in-character farewell wishing them a Merry Christmas.`
+                },
+                ...conversationHistory.slice(-4),
+                { role: 'user', content: userText }
+              ];
+              const res = await this.engine.chat.completions.create({
+                messages,
+                temperature: 0.7,
+                max_tokens: 90
+              });
+              const text = res?.choices?.[0]?.message?.content?.trim();
+              if (text) return text;
+            } catch (e) {
+              console.warn('WebLLM farewell fallback:', e);
+            }
+          }
+          return character.farewell;
+        }
+
+        // Live WebLLM Inference when loaded
+        if (this.isWebLLMReady && this.engine) {
+          try {
+            const messages = [
+              {
+                role: 'system',
+                content: `${character.systemPrompt} Personality: ${character.personality}. Respond naturally to what the visitor just said in 2-3 sentences.`
+              },
+              ...conversationHistory.slice(-6),
+              { role: 'user', content: userText }
+            ];
+            const res = await this.engine.chat.completions.create({
+              messages,
+              temperature: 0.75,
+              max_tokens: 120
+            });
+            const text = res?.choices?.[0]?.message?.content?.trim();
+            if (text) return text;
+          } catch (err) {
+            console.warn('WebLLM inference error, falling back to local responder:', err);
+          }
+        }
+
+        // Intelligent Stateful Local Conversational Responder (Zero latency, zero paid API)
+        return this.generateSmartLocalReply(character, userText);
+      }
+
+      generateSmartLocalReply(character, userText) {
+        const lower = userText.toLowerCase();
+        if (!this.turnMemory[character.id]) {
+          this.turnMemory[character.id] = { usedTopics: new Set(), fallbackIdx: 0 };
+        }
+        const mem = this.turnMemory[character.id];
+
+        // 1. Check character-specific topic keyword matches
+        for (let i = 0; i < character.topics.length; i++) {
+          const topic = character.topics[i];
+          if (!mem.usedTopics.has(i) && topic.keywords.some((kw) => lower.includes(kw))) {
+            mem.usedTopics.add(i);
+            return topic.reply;
+          }
+        }
+
+        // 2. Reflective echo + persona follow-up so it develops based on what player actually said
+        const cleanedSnippet = userText
+          .replace(/[.!?]+$/g, '')
+          .trim()
+          .slice(0, 75);
+
+        const idx = mem.fallbackIdx % character.fallbackFollowUps.length;
+        mem.fallbackIdx += 1;
+        const baseFollowUp = character.fallbackFollowUps[idx];
+
+        if (cleanedSnippet.length >= 4 && cleanedSnippet.split(' ').length >= 2) {
+          const openers = {
+            barnaby: `Ah, "${cleanedSnippet}" — I raise a steaming mug to that! `,
+            clara: `Ooh, "${cleanedSnippet}" — that sparks such a lovely idea! `,
+            julian: `"${cleanedSnippet}" — what a splendid sentiment! `,
+            marta: `Oh, "${cleanedSnippet}" — how sweet of you to share! `,
+            alistair: `"${cleanedSnippet}"... the winter wind carries truth in those words. `
+          };
+          return (openers[character.id] || '') + baseFollowUp;
+        }
+
+        return baseFollowUp;
+      }
+    }
+
+    /*************************************************************************
+     * 3. SPEECH SYNTHESIS (TTS) & SPEECH RECOGNITION (STT) MANAGER
+     *************************************************************************/
+    class VoiceManager {
+      constructor() {
+        this.synth = window.speechSynthesis || null;
+        this.voices = [];
+        this.muted = false;
+        this.isSpeaking = false;
+        this.isListening = false;
+
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        this.recognition = SpeechRec ? new SpeechRec() : null;
+        this.speechSupported = Boolean(this.recognition);
+
+        if (this.recognition) {
+          this.recognition.continuous = false;
+          this.recognition.interimResults = true;
+          this.recognition.lang = 'en-US';
+        }
+
+        if (this.synth) {
+          const loadVoices = () => {
+            this.voices = this.synth.getVoices();
+          };
+          loadVoices();
+          this.synth.onvoiceschanged = loadVoices;
+        }
+      }
+
+      pickVoiceForCharacter(character) {
+        if (!this.voices || this.voices.length === 0) return null;
+        const enVoices = this.voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
+        const pool = enVoices.length > 0 ? enVoices : this.voices;
+
+        const femaleHints = ['female', 'samantha', 'victoria', 'karen', 'moira', 'zira', 'hazel', 'fiona', 'aria', 'jenny'];
+        const maleHints = ['male', 'daniel', 'alex', 'david', 'george', 'arthur', 'fred', 'guy', 'ryan'];
+
+        const hints = character.preferredGender === 'female' ? femaleHints : maleHints;
+        const matched = pool.find((v) => hints.some((h) => v.name.toLowerCase().includes(h)));
+        return matched || pool[0];
+      }
+
+      speak(text, character, onEndCallback) {
+        this.stopListening();
+        if (!this.synth || this.muted) {
+          this.isSpeaking = false;
+          if (onEndCallback) setTimeout(onEndCallback, 450);
+          return;
+        }
+
+        try {
+          this.synth.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          const chosenVoice = this.pickVoiceForCharacter(character);
+          if (chosenVoice) utterance.voice = chosenVoice;
+          utterance.pitch = character.voicePitch || 1.0;
+          utterance.rate = character.voiceRate || 1.0;
+
+          this.isSpeaking = true;
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            this.isSpeaking = false;
+            if (onEndCallback) onEndCallback();
+          };
+
+          utterance.onend = finish;
+          utterance.onerror = finish;
+
+          // Safety fallback timer in case a browser stalls speechSynthesis onend
+          const estimatedMs = Math.min(18000, Math.max(2500, text.length * 68));
+          setTimeout(finish, estimatedMs);
+
+          this.synth.speak(utterance);
+        } catch (err) {
+          this.isSpeaking = false;
+          if (onEndCallback) onEndCallback();
+        }
+      }
+
+      stopSpeaking() {
+        if (this.synth) {
+          try { this.synth.cancel(); } catch (_) {}
+        }
+        this.isSpeaking = false;
+      }
+
+      startListening({ onInterim, onFinal, onError, onEnd }) {
+        if (!this.recognition || this.isListening) return false;
+        let finalCommitted = false;
+        let latestInterim = '';
+
+        try {
+          this.recognition.onresult = (event) => {
+            let interim = '';
+            let finalText = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const transcript = event.results[i][0].transcript;
+              if (event.results[i].isFinal) {
+                finalText += transcript;
+              } else {
+                interim += transcript;
+              }
+            }
+            if (interim) {
+              latestInterim = interim.trim();
+              if (onInterim) onInterim(latestInterim);
+            }
+            if (finalText.trim()) {
+              finalCommitted = true;
+              latestInterim = '';
+              if (onFinal) onFinal(finalText.trim());
+            }
+          };
+
+          this.recognition.onerror = (event) => {
+            this.isListening = false;
+            if (onError) onError(event.error || 'mic-error');
+          };
+
+          this.recognition.onend = () => {
+            this.isListening = false;
+            // If recognition stopped before finalizing an interim utterance (common for short words like "Bye"), commit it!
+            if (!finalCommitted && latestInterim) {
+              const rescued = latestInterim;
+              latestInterim = '';
+              finalCommitted = true;
+              if (onFinal) onFinal(rescued);
+              return;
+            }
+            if (onEnd) onEnd();
+          };
+
+          this.recognition.start();
+          this.isListening = true;
+          return true;
+        } catch (err) {
+          this.isListening = false;
+          if (onError) onError(err.message);
+          return false;
+        }
+      }
+
+      stopListening(abort = false) {
+        if (this.recognition) {
+          try {
+            if (abort) {
+              this.recognition.onresult = null;
+              this.recognition.onend = null;
+              this.recognition.onerror = null;
+              this.recognition.abort();
+            } else if (this.isListening) {
+              this.recognition.stop();
+            }
+          } catch (_) {}
+        }
+        this.isListening = false;
+      }
+    }
+
+    /*************************************************************************
+     * 4. 3D CHRISTMAS MARKET SCENE (THREE.JS)
+     *************************************************************************/
+    class ChristmasMarket3D {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x0b162c);
+        this.scene.fog = new THREE.FogExp2(0x0b162c, 0.019);
+
+        this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 140);
+        this.camera.position.set(0, 8.5, 22);
+
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        this.colliders = []; // Simple AABB boxes { minX, maxX, minZ, maxZ }
+        this.npcMeshes = {};
+        this.animatedLights = [];
+        this.snowSystem = null;
+        this.brazierFlame = null;
+
+        // Player state
+        this.player = {
+          mesh: null,
+          leftLeg: null,
+          rightLeg: null,
+          leftArm: null,
+          rightArm: null,
+          pos: new THREE.Vector3(0, 0, 14),
+          rotY: Math.PI,
+          speed: 7.2,
+          walkCycle: 0
+        };
+
+        this.buildLights();
+        this.buildGroundAndTrees();
+        this.buildCentralChristmasTree();
+        this.buildMarketStallsAndLandmarks();
+        this.buildStringLights();
+        this.buildPlayerAvatar();
+        this.buildNPCs();
+        this.buildSnowfall();
+
+        window.addEventListener('resize', () => this.onResize());
+      }
+
+      buildLights() {
+        // Cool winter twilight ambient & hemisphere light
+        const hemiLight = new THREE.HemisphereLight(0x8ab4f8, 0x1e293b, 0.72);
+        this.scene.add(hemiLight);
+
+        // Moonlight directional light with shadows
+        const moonLight = new THREE.DirectionalLight(0xcbd5e1, 0.75);
+        moonLight.position.set(18, 32, 16);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.width = 1024;
+        moonLight.shadow.mapSize.height = 1024;
+        moonLight.shadow.camera.near = 2;
+        moonLight.shadow.camera.far = 85;
+        const d = 28;
+        moonLight.shadow.camera.left = -d;
+        moonLight.shadow.camera.right = d;
+        moonLight.shadow.camera.top = d;
+        moonLight.shadow.camera.bottom = -d;
+        this.scene.add(moonLight);
+      }
+
+      buildGroundAndTrees() {
+        // Snow-rimmed outer ground
+        const snowGround = new THREE.Mesh(
+          new THREE.CircleGeometry(65, 48),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 })
+        );
+        snowGround.rotation.x = -Math.PI / 2;
+        snowGround.position.y = -0.04;
+        snowGround.receiveShadow = true;
+        this.scene.add(snowGround);
+
+        // Cobblestone plaza circle
+        const plaza = new THREE.Mesh(
+          new THREE.CircleGeometry(21, 48),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+        );
+        plaza.rotation.x = -Math.PI / 2;
+        plaza.receiveShadow = true;
+        this.scene.add(plaza);
+
+        // Decorative cobblestone rings
+        const innerRing = new THREE.Mesh(
+          new THREE.RingGeometry(4.2, 4.6, 40),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8, side: THREE.DoubleSide })
+        );
+        innerRing.rotation.x = -Math.PI / 2;
+        innerRing.position.y = 0.01;
+        this.scene.add(innerRing);
+
+        // Low festive wooden fence posts around perimeter
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.85 });
+        const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+        const postCount = 28;
+        for (let i = 0; i < postCount; i++) {
+          const angle = (i / postCount) * Math.PI * 2;
+          // Leave southern entrance open
+          if (Math.sin(angle) > 0.88) continue;
+          const radius = 21.3;
+          const x = Math.cos(angle) * radius;
+          const z = Math.sin(angle) * radius;
+
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.3, 8), postMat);
+          post.position.set(x, 0.65, z);
+          post.castShadow = true;
+          this.scene.add(post);
+
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.21, 8, 8), snowCapMat);
+          cap.position.set(x, 1.32, z);
+          this.scene.add(cap);
+        }
+
+        // Surrounding snowy pine trees
+        const pinePositions = [
+          [-24, -18], [-18, -24], [-6, -26], [8, -25], [20, -21], [25, -10],
+          [-26, -3], [-25, 11], [25, 4], [23, 16], [-18, 21], [17, 22]
+        ];
+        pinePositions.forEach(([px, pz], idx) => {
+          this.createSnowyPine(px, pz, 0.85 + (idx % 3) * 0.22);
+        });
+      }
+
+      createSnowyPine(x, z, scale = 1) {
+        const group = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35 * scale, 0.5 * scale, 2.2 * scale, 8),
+          new THREE.MeshStandardMaterial({ color: 0x3e2723 })
+        );
+        trunk.position.y = 1.1 * scale;
+        group.add(trunk);
+
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.85 });
+        const snowMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
+
+        for (let tier = 0; tier < 3; tier++) {
+          const r = (2.3 - tier * 0.52) * scale;
+          const h = (2.6 - tier * 0.3) * scale;
+          const y = (2.6 + tier * 1.45) * scale;
+
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), foliageMat);
+          cone.position.y = y;
+          cone.castShadow = true;
+          group.add(cone);
+
+          const snowTip = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.42, 9), snowMat);
+          snowTip.position.y = y + h * 0.32;
+          group.add(snowTip);
+        }
+
+        group.position.set(x, 0, z);
+        this.scene.add(group);
+      }
+
+      buildCentralChristmasTree() {
+        const treeGroup = new THREE.Group();
+
+        // Stone planter base
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.1, 2.4, 0.7, 16),
+          new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+        );
+        base.position.y = 0.35;
+        base.receiveShadow = true;
+        treeGroup.add(base);
+
+        // Trunk
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.75, 2.2, 10),
+          new THREE.MeshStandardMaterial({ color: 0x4a2e1b })
+        );
+        trunk.position.y = 1.4;
+        treeGroup.add(trunk);
+
+        // 4 lush evergreen tiers
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x0f5132, roughness: 0.75 });
+        const tiers = [
+          { r: 3.6, h: 3.4, y: 3.2 },
+          { r: 2.9, h: 3.0, y: 5.1 },
+          { r: 2.1, h: 2.6, y: 6.8 },
+          { r: 1.3, h: 2.1, y: 8.3 }
+        ];
+        tiers.forEach((t) => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 16), leafMat);
+          cone.position.y = t.y;
+          cone.castShadow = true;
+          treeGroup.add(cone);
+        });
+
+        // Glowing ornaments spiraling up the tree
+        const ornamentColors = [0xef4444, 0xf59e0b, 0x3b82f6, 0xec4899, 0xfef08a];
+        for (let i = 0; i < 36; i++) {
+          const frac = i / 36;
+          const angle = frac * Math.PI * 8;
+          const y = 2.1 + frac * 6.8;
+          const radius = (1 - frac * 0.82) * 3.35;
+          const color = ornamentColors[i % ornamentColors.length];
+
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 10, 10),
+            new THREE.MeshStandardMaterial({
+              color,
+              emissive: color,
+              emissiveIntensity: 0.55,
+              roughness: 0.25
+            })
+          );
+          orb.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+          treeGroup.add(orb);
+        }
+
+        // Glowing Star Topper
+        const starMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.2
+        });
+        const star1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), starMat);
+        star1.position.y = 9.75;
+        treeGroup.add(star1);
+
+        const treeLight = new THREE.PointLight(0xffb703, 2.2, 18);
+        treeLight.position.set(0, 6.5, 0);
+        treeGroup.add(treeLight);
+        this.animatedLights.push({ light: treeLight, baseIntensity: 2.2, phase: 0 });
+
+        this.scene.add(treeGroup);
+        this.colliders.push({ minX: -2.4, maxX: 2.4, minZ: -2.4, maxZ: 2.4 });
+      }
+
+      buildMarketStallsAndLandmarks() {
+        // 1. Barnaby's Stall ("The Spiced Cauldron" - North West)
+        this.createWoodenStall({
+          x: -13.5,
+          z: -9,
+          rotY: 0.65,
+          awningColorA: 0x991b1b,
+          awningColorB: 0xfef3c7,
+          propType: 'cauldron'
+        });
+
+        // 2. Clara's Stall ("Clara's Clockwork Workshop" - North East)
+        this.createWoodenStall({
+          x: 13.5,
+          z: -9,
+          rotY: -0.65,
+          awningColorA: 0x065f46,
+          awningColorB: 0xfef3c7,
+          propType: 'toys'
+        });
+
+        // 3. Marta's Stall ("Hearth & Gingerbread Bakery" - South West)
+        this.createWoodenStall({
+          x: -13.5,
+          z: 9.5,
+          rotY: 2.35,
+          awningColorA: 0xb45309,
+          awningColorB: 0xfffbeb,
+          propType: 'bakery'
+        });
+
+        // 4. Old Alistair's Cozy Storyteller Brazier & Bench (South East)
+        this.createStorytellerCorner(12.8, 9.5);
+      }
+
+      createWoodenStall({ x, z, rotY, awningColorA, awningColorB, propType }) {
+        const stall = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
+        const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3e2514, roughness: 0.9 });
+        const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+
+        // Base counter
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.15, 2.2), woodMat);
+        counter.position.y = 0.575;
+        counter.castShadow = true;
+        counter.receiveShadow = true;
+        stall.add(counter);
+
+        // Countertop ledge
+        const ledge = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.14, 2.5), darkWoodMat);
+        ledge.position.y = 1.2;
+        stall.add(ledge);
+
+        // Four corner posts
+        const postOffsets = [
+          [-2.1, -0.9], [2.1, -0.9], [-2.1, 0.9], [2.1, 0.9]
+        ];
+        postOffsets.forEach(([px, pz]) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 0.18), darkWoodMat);
+          post.position.set(px, 2.35, pz);
+          post.castShadow = true;
+          stall.add(post);
+        });
+
+        // Striped sloped awning roof
+        const stripeCount = 8;
+        const stripeWidth = 5.1 / stripeCount;
+        for (let i = 0; i < stripeCount; i++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: i % 2 === 0 ? awningColorA : awningColorB,
+            roughness: 0.65
+          });
+          const plank = new THREE.Mesh(new THREE.BoxGeometry(stripeWidth, 0.16, 3.1), mat);
+          plank.position.set(-2.55 + stripeWidth * (i + 0.5), 3.62, 0.1);
+          plank.rotation.x = 0.18;
+          plank.castShadow = true;
+          stall.add(plank);
+        }
+
+        // Snow dusting on top of awning
+        const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.1, 2.6), snowMat);
+        roofSnow.position.set(0, 3.72, 0.05);
+        roofSnow.rotation.x = 0.18;
+        stall.add(roofSnow);
+
+        // Hanging warm lantern
+        const lantern = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.14, 0.36, 8),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.4 })
+        );
+        lantern.position.set(0, 3.1, 1.25);
+        stall.add(lantern);
+
+        const stallLight = new THREE.PointLight(0xffaa33, 1.65, 13);
+        stallLight.position.set(0, 2.9, 1.5);
+        stall.add(stallLight);
+        this.animatedLights.push({ light: stallLight, baseIntensity: 1.65, phase: x * 0.4 });
+
+        // Stall-specific tabletop props
+        if (propType === 'cauldron') {
+          const pot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.55, 14, 12),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 })
+          );
+          pot.position.set(-0.8, 1.55, 0.2);
+          stall.add(pot);
+
+          const barrel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.42, 0.9, 12),
+            darkWoodMat
+          );
+          barrel.position.set(1.1, 1.7, 0);
+          stall.add(barrel);
+        } else if (propType === 'toys') {
+          const colors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981];
+          for (let i = 0; i < 4; i++) {
+            const box = new THREE.Mesh(
+              new THREE.BoxGeometry(0.42, 0.42, 0.42),
+              new THREE.MeshStandardMaterial({ color: colors[i] })
+            );
+            box.position.set(-1.3 + i * 0.85, 1.48, 0.2);
+            stall.add(box);
+          }
+        } else if (propType === 'bakery') {
+          const house = new THREE.Mesh(
+            new THREE.BoxGeometry(0.85, 0.75, 0.75),
+            new THREE.MeshStandardMaterial({ color: 0x92400e })
+          );
+          house.position.set(-0.9, 1.62, 0.15);
+          stall.add(house);
+
+          const icingRoof = new THREE.Mesh(
+            new THREE.ConeGeometry(0.7, 0.55, 4),
+            snowMat
+          );
+          icingRoof.position.set(-0.9, 2.22, 0.15);
+          icingRoof.rotation.y = Math.PI / 4;
+          stall.add(icingRoof);
+
+          const cake = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.48, 0.48, 0.3, 14),
+            snowMat
+          );
+          cake.position.set(0.9, 1.42, 0.2);
+          stall.add(cake);
+        }
+
+        stall.position.set(x, 0, z);
+        stall.rotation.y = rotY;
+        this.scene.add(stall);
+
+        // Approximate collider around the stall structure
+        this.colliders.push({
+          minX: x - 2.3,
+          maxX: x + 2.3,
+          minZ: z - 2.1,
+          maxZ: z + 2.1
+        });
+      }
+
+      createStorytellerCorner(x, z) {
+        const corner = new THREE.Group();
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.85 });
+
+        // Stone brazier firepit
+        const pit = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.55, 14), stoneMat);
+        pit.position.y = 0.275;
+        pit.receiveShadow = true;
+        corner.add(pit);
+
+        // Glowing embers & flame
+        const flameMat = new THREE.MeshStandardMaterial({
+          color: 0xf97316,
+          emissive: 0xea580c,
+          emissiveIntensity: 1.5
+        });
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.15, 10), flameMat);
+        flame.position.y = 0.95;
+        corner.add(flame);
+        this.brazierFlame = flame;
+
+        const fireLight = new THREE.PointLight(0xff6b2b, 2.1, 15);
+        fireLight.position.set(0, 1.6, 0);
+        corner.add(fireLight);
+        this.animatedLights.push({ light: fireLight, baseIntensity: 2.1, phase: 1.7 });
+
+        // Curved wooden story bench behind firepit
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.55, 0.85), woodMat);
+        bench.position.set(0.8, 0.28, 1.5);
+        bench.rotation.y = -0.5;
+        corner.add(bench);
+
+        corner.position.set(x, 0, z);
+        this.scene.add(corner);
+
+        this.colliders.push({
+          minX: x - 1.3,
+          maxX: x + 1.5,
+          minZ: z - 1.2,
+          maxZ: z + 1.8
+        });
+      }
+
+      buildStringLights() {
+        // Wooden light poles around plaza connected with glowing festive bulbs
+        const poleCoords = [
+          [-9, -15], [0, -17], [9, -15],
+          [16, -2], [16, 6], [-16, 4], [-16, -3]
+        ];
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x3e2514 });
+        const bulbColors = [0xfef08a, 0xf87171, 0x34d399, 0x60a5fa];
+
+        poleCoords.forEach(([px, pz]) => {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 5.2, 8), poleMat);
+          pole.position.set(px, 2.6, pz);
+          this.scene.add(pole);
+        });
+
+        for (let i = 0; i < poleCoords.length; i++) {
+          const [x1, z1] = poleCoords[i];
+          const [x2, z2] = poleCoords[(i + 1) % poleCoords.length];
+          const bulbs = 9;
+          for (let b = 1; b < bulbs; b++) {
+            const t = b / bulbs;
+            const bx = x1 + (x2 - x1) * t;
+            const bz = z1 + (z2 - z1) * t;
+            const sag = Math.sin(t * Math.PI) * 0.65;
+            const by = 5.0 - sag;
+            const color = bulbColors[(i + b) % bulbColors.length];
+
+            const bulb = new THREE.Mesh(
+              new THREE.SphereGeometry(0.11, 8, 8),
+              new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.3 })
+            );
+            bulb.position.set(bx, by, bz);
+            this.scene.add(bulb);
+          }
+        }
+      }
+
+      createHumanoid({ coatColor, hatColor, accentColor, isPlayer = false }) {
+        const group = new THREE.Group();
+
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd5b5, roughness: 0.75 });
+        const coatMat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.7 });
+        const hatMat = new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.8 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.5 });
+        const bootMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+
+        // Legs
+        const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.75, 8), bootMat);
+        leftLeg.position.set(-0.18, 0.38, 0);
+        group.add(leftLeg);
+
+        const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.75, 8), bootMat);
+        rightLeg.position.set(0.18, 0.38, 0);
+        group.add(rightLeg);
+
+        // Winter Coat Torso
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 1.05, 12), coatMat);
+        torso.position.y = 1.22;
+        torso.castShadow = true;
+        group.add(torso);
+
+        // Cozy Scarf
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.09, 8, 16), accentMat);
+        scarf.rotation.x = Math.PI / 2;
+        scarf.position.y = 1.72;
+        group.add(scarf);
+
+        // Arms
+        const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.78, 8), coatMat);
+        leftArm.position.set(-0.44, 1.28, 0);
+        leftArm.rotation.z = 0.16;
+        group.add(leftArm);
+
+        const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.78, 8), coatMat);
+        rightArm.position.set(0.44, 1.28, 0);
+        rightArm.rotation.z = -0.16;
+        group.add(rightArm);
+
+        // Head
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 14), skinMat);
+        head.position.y = 2.02;
+        head.castShadow = true;
+        group.add(head);
+
+        // Winter Hat
+        const hat = new THREE.Mesh(new THREE.ConeGeometry(0.31, 0.55, 12), hatMat);
+        hat.position.y = 2.42;
+        group.add(hat);
+
+        const pom = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), accentMat);
+        pom.position.y = 2.7;
+        group.add(pom);
+
+        if (isPlayer) {
+          this.player.leftLeg = leftLeg;
+          this.player.rightLeg = rightLeg;
+          this.player.leftArm = leftArm;
+          this.player.rightArm = rightArm;
+        }
+
+        return group;
+      }
+
+      buildPlayerAvatar() {
+        const avatar = this.createHumanoid({
+          coatColor: 0x0284c7,
+          hatColor: 0xdc2626,
+          accentColor: 0xfef08a,
+          isPlayer: true
+        });
+        avatar.position.copy(this.player.pos);
+        avatar.rotation.y = this.player.rotY;
+        this.player.mesh = avatar;
+        this.scene.add(avatar);
+      }
+
+      buildNPCs() {
+        CHARACTERS.forEach((char) => {
+          const npc = this.createHumanoid({
+            coatColor: char.coatColor,
+            hatColor: char.hatColor,
+            accentColor: char.accentColor,
+            isPlayer: false
+          });
+          npc.position.set(char.position.x, 0, char.position.z);
+          npc.rotation.y = char.rotationY;
+
+          // Floating glowing beacon ring at NPC's feet
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.65, 0.82, 24),
+            new THREE.MeshBasicMaterial({
+              color: char.accentColor,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.72
+            })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 0.03;
+          npc.add(ring);
+
+          // Floating Nameplate Sprite above character
+          const sprite = this.createNameplateSprite(char.name, char.emoji);
+          sprite.position.set(0, 3.25, 0);
+          npc.add(sprite);
+
+          this.scene.add(npc);
+          this.npcMeshes[char.id] = { group: npc, ring, baseY: 0, phase: Math.random() * 6 };
+
+          // Small collider for NPC body
+          this.colliders.push({
+            minX: char.position.x - 0.55,
+            maxX: char.position.x + 0.55,
+            minZ: char.position.z - 0.55,
+            maxZ: char.position.z + 0.55
+          });
+        });
+      }
+
+      createNameplateSprite(name, emoji) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 320;
+        canvas.height = 80;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(12, 12, 296, 56, 28);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = 'bold 28px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${emoji} ${name}`, 160, 41);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(2.8, 0.7, 1);
+        return sprite;
+      }
+
+      buildSnowfall() {
+        const flakeCount = 950;
+        const positions = new Float32Array(flakeCount * 3);
+        this.snowVelocities = new Float32Array(flakeCount);
+
+        for (let i = 0; i < flakeCount; i++) {
+          positions[i * 3] = (Math.random() - 0.5) * 60;
+          positions[i * 3 + 1] = Math.random() * 24;
+          positions[i * 3 + 2] = (Math.random() - 0.5) * 60;
+          this.snowVelocities[i] = 1.4 + Math.random() * 1.8;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.22,
+          transparent: true,
+          opacity: 0.85
+        });
+
+        this.snowSystem = new THREE.Points(geo, mat);
+        this.scene.add(this.snowSystem);
+      }
+
+      canMoveTo(nx, nz) {
+        // Keep within plaza perimeter
+        if (nx * nx + nz * nz > 19.6 * 19.6) return false;
+
+        // Check obstacle AABBs
+        const pad = 0.42;
+        for (const box of this.colliders) {
+          if (
+            nx + pad > box.minX &&
+            nx - pad < box.maxX &&
+            nz + pad > box.minZ &&
+            nz - pad < box.maxZ
+          ) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      update(dt, elapsed, keysPressed, isDialogueActive, activeCharacter) {
+        // 1. Player Movement (WASD / Arrow Keys) when not locked in dialogue
+        let moveX = 0;
+        let moveZ = 0;
+        if (!isDialogueActive) {
+          if (keysPressed['KeyW'] || keysPressed['ArrowUp']) moveZ -= 1;
+          if (keysPressed['KeyS'] || keysPressed['ArrowDown']) moveZ += 1;
+          if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) moveX -= 1;
+          if (keysPressed['KeyD'] || keysPressed['ArrowRight']) moveX += 1;
+        }
+
+        const isMoving = moveX !== 0 || moveZ !== 0;
+        if (isMoving) {
+          const len = Math.hypot(moveX, moveZ);
+          moveX /= len;
+          moveZ /= len;
+
+          const nextX = this.player.pos.x + moveX * this.player.speed * dt;
+          const nextZ = this.player.pos.z + moveZ * this.player.speed * dt;
+
+          if (this.canMoveTo(nextX, this.player.pos.z)) this.player.pos.x = nextX;
+          if (this.canMoveTo(this.player.pos.x, nextZ)) this.player.pos.z = nextZ;
+
+          this.player.mesh.position.copy(this.player.pos);
+
+          // Smoothly rotate player toward movement direction
+          const targetAngle = Math.atan2(moveX, moveZ);
+          let diff = targetAngle - this.player.rotY;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.player.rotY += diff * Math.min(1, dt * 12);
+          this.player.mesh.rotation.y = this.player.rotY;
+
+          // Limb swing animation
+          this.player.walkCycle += dt * 11;
+          const swing = Math.sin(this.player.walkCycle) * 0.55;
+          this.player.leftLeg.rotation.x = swing;
+          this.player.rightLeg.rotation.x = -swing;
+          this.player.leftArm.rotation.x = -swing * 0.7;
+          this.player.rightArm.rotation.x = swing * 0.7;
+        } else {
+          // Relax limbs to idle
+          this.player.leftLeg.rotation.x *= 0.85;
+          this.player.rightLeg.rotation.x *= 0.85;
+          this.player.leftArm.rotation.x *= 0.85;
+          this.player.rightArm.rotation.x *= 0.85;
+        }
+
+        // 2. Smooth Follow Camera (or cinematic close-up during conversation)
+        if (isDialogueActive && activeCharacter) {
+          const npcPos = new THREE.Vector3(activeCharacter.position.x, 1.6, activeCharacter.position.z);
+          const mid = this.player.pos.clone().lerp(npcPos, 0.55);
+          const camTargetPos = new THREE.Vector3(mid.x, 3.3, mid.z + 5.6);
+          this.camera.position.lerp(camTargetPos, Math.min(1, dt * 4.5));
+          this.camera.lookAt(mid.x, 1.55, mid.z);
+        } else {
+          const desiredCam = new THREE.Vector3(
+            this.player.pos.x * 0.82,
+            7.8,
+            this.player.pos.z + 10.5
+          );
+          this.camera.position.lerp(desiredCam, Math.min(1, dt * 5.5));
+          this.camera.lookAt(this.player.pos.x, 1.4, this.player.pos.z - 1.5);
+        }
+
+        // 3. Gentle NPC idle bobbing & ring pulse
+        Object.values(this.npcMeshes).forEach((entry) => {
+          entry.group.position.y = Math.sin(elapsed * 2.2 + entry.phase) * 0.04;
+          const s = 1 + Math.sin(elapsed * 3.0 + entry.phase) * 0.07;
+          entry.ring.scale.set(s, s, 1);
+        });
+
+        // 4. Flickering warm stall lanterns & storyteller brazier
+        this.animatedLights.forEach((item) => {
+          item.light.intensity =
+            item.baseIntensity + Math.sin(elapsed * 6.5 + item.phase) * 0.18;
+        });
+        if (this.brazierFlame) {
+          this.brazierFlame.scale.y = 0.9 + Math.sin(elapsed * 9) * 0.18;
+        }
+
+        // 5. Falling snow particles
+        if (this.snowSystem) {
+          const posAttr = this.snowSystem.geometry.attributes.position;
+          for (let i = 0; i < posAttr.count; i++) {
+            let y = posAttr.getY(i) - this.snowVelocities[i] * dt;
+            let x = posAttr.getX(i) + Math.sin(elapsed + i) * 0.25 * dt;
+            if (y < 0) y = 24;
+            posAttr.setY(i, y);
+            posAttr.setX(i, x);
+          }
+          posAttr.needsUpdate = true;
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+
+      getNearestCharacter(maxDistance = 3.6) {
+        let nearest = null;
+        let bestDist = maxDistance;
+        for (const char of CHARACTERS) {
+          const dist = Math.hypot(
+            this.player.pos.x - char.position.x,
+            this.player.pos.z - char.position.z
+          );
+          if (dist < bestDist) {
+            bestDist = dist;
+            nearest = char;
+          }
+        }
+        return nearest;
+      }
+
+      onResize() {
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+    }
+
+    /*************************************************************************
+     * 5. GAME CONTROLLER & UI ORCHESTRATION
+     *************************************************************************/
+    class ChristmasMarketGame {
+      constructor() {
+        this.canvas = document.getElementById('game-canvas');
+        this.radarCanvas = document.getElementById('radar-canvas');
+        this.radarCtx = this.radarCanvas.getContext('2d');
+
+        this.world = new ChristmasMarket3D(this.canvas);
+        this.aiEngine = new MarketAIEngine();
+        this.voice = new VoiceManager();
+
+        this.keysPressed = {};
+        this.nearestChar = null;
+        this.activeChar = null;
+        this.isDialogueOpen = false;
+        this.isProcessingTurn = false;
+        this.farewellPending = false;
+        this.farewellCloseTimer = null;
+        this.conversationHistory = [];
+        this.metCharacterIds = new Set();
+
+        this.bindUI();
+        this.renderRoster();
+        this.startLoop();
+      }
+
+      bindUI() {
+        // Keyboard Listeners
+        window.addEventListener('keydown', (e) => {
+          // If farewell round is active, pressing E or Enter immediately completes the exit to the market
+          if (this.isDialogueOpen && this.farewellPending && (e.code === 'KeyE' || e.code === 'Enter')) {
+            e.preventDefault();
+            this.completeFarewellExit();
+            return;
+          }
+
+          // Avoid triggering movement or E shortcut while typing inside input box
+          if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+            return;
+          }
+          this.keysPressed[e.code] = true;
+
+          if (e.code === 'KeyE' && !this.isDialogueOpen && this.nearestChar) {
+            e.preventDefault();
+            this.openConversation(this.nearestChar);
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          this.keysPressed[e.code] = false;
+        });
+
+        // Touch D-Pad buttons
+        document.querySelectorAll('.touch-dir').forEach((btn) => {
+          const key = btn.getAttribute('data-key');
+          const down = (e) => { e.preventDefault(); this.keysPressed[key] = true; };
+          const up = (e) => { e.preventDefault(); this.keysPressed[key] = false; };
+          btn.addEventListener('touchstart', down, { passive: false });
+          btn.addEventListener('touchend', up);
+          btn.addEventListener('mousedown', down);
+          btn.addEventListener('mouseup', up);
+          btn.addEventListener('mouseleave', up);
+        });
+
+        document.getElementById('touch-e-btn').addEventListener('click', () => {
+          if (!this.isDialogueOpen && this.nearestChar) {
+            this.openConversation(this.nearestChar);
+          }
+        });
+
+        // Proximity prompt click
+        document.getElementById('proximity-talk-btn').addEventListener('click', () => {
+          if (!this.isDialogueOpen && this.nearestChar) {
+            this.openConversation(this.nearestChar);
+          }
+        });
+
+        // WebLLM Loader Button
+        const loadBtn = document.getElementById('load-webllm-btn');
+        loadBtn.addEventListener('click', async () => {
+          const wrap = document.getElementById('webllm-progress-bar-wrap');
+          const fill = document.getElementById('webllm-progress-fill');
+          const pctEl = document.getElementById('webllm-progress-pct');
+          const txtEl = document.getElementById('webllm-progress-text');
+
+          wrap.classList.remove('hidden');
+          loadBtn.disabled = true;
+          loadBtn.textContent = '⏳ Loading WebLLM...';
+
+          try {
+            await this.aiEngine.loadWebLLM((pct, statusText) => {
+              fill.style.width = `${pct}%`;
+              pctEl.textContent = `${pct}%`;
+              txtEl.textContent = statusText;
+            });
+
+            document.getElementById('ai-status-dot').className =
+              'w-2.5 h-2.5 rounded-full bg-amber-400 inline-block';
+            document.getElementById('ai-status-label').textContent =
+              'Browser AI: WebLLM (WebGPU Active)';
+            document.getElementById('ai-status-sub').textContent =
+              'Llama-3.2-1B running 100% locally in browser';
+            document.getElementById('dlg-engine-badge').textContent = 'WebLLM WebGPU';
+            loadBtn.textContent = '✅ WebLLM Loaded';
+            setTimeout(() => wrap.classList.add('hidden'), 3500);
+          } catch (err) {
+            txtEl.textContent = `${err.message} Falling back gracefully to Smart Local AI.`;
+            loadBtn.disabled = false;
+            loadBtn.textContent = '⚡ Retry WebLLM';
+            this.showToast('WebGPU unavailable — Smart Local AI active.');
+            setTimeout(() => wrap.classList.add('hidden'), 5000);
+          }
+        });
+
+        // TTS Mute Toggle
+        const muteBtn = document.getElementById('mute-tts-btn');
+        muteBtn.addEventListener('click', () => {
+          this.voice.muted = !this.voice.muted;
+          if (this.voice.muted) this.voice.stopSpeaking();
+          muteBtn.textContent = this.voice.muted ? '🔇 Voice Muted' : '🔊 Voice On';
+        });
+
+        // Dialogue Form Submit (Text Input Fallback or Edited Speech)
+        document.getElementById('dlg-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!this.isDialogueOpen) return;
+
+          // If we're already on the farewell round, submitting/next round cleanly returns to market
+          if (this.farewellPending) {
+            this.completeFarewellExit();
+            return;
+          }
+
+          const input = document.getElementById('dlg-text-input');
+          const text = input.value.trim();
+          if (!text || this.isProcessingTurn) return;
+          input.value = '';
+          this.handlePlayerTurn(text);
+        });
+
+        // Manual Mic Toggle Button
+        document.getElementById('mic-btn').addEventListener('click', () => {
+          if (!this.isDialogueOpen) return;
+          if (this.farewellPending) {
+            this.completeFarewellExit();
+            return;
+          }
+          if (this.isProcessingTurn) return;
+          if (!this.voice.speechSupported) {
+            this.showToast('SpeechRecognition not supported in this browser—type your reply below!');
+            document.getElementById('dlg-text-input').focus();
+            return;
+          }
+          if (this.voice.isListening) {
+            // Stopping manually will commit any interim transcript (e.g., "Bye") via onend
+            this.voice.stopListening(false);
+            this.setVoiceBanner('idle', 'Processing speech or paused. Click 🎤 or type your reply.');
+          } else {
+            this.voice.stopSpeaking();
+            this.beginVoiceCapture();
+          }
+        });
+
+        // Finish & Return to Market Button (shown during farewell round)
+        document.getElementById('dlg-finish-btn').addEventListener('click', () => {
+          this.completeFarewellExit();
+        });
+
+        // Immediate Leave Button
+        document.getElementById('dlg-close-btn').addEventListener('click', () => {
+          this.closeConversation();
+        });
+      }
+
+      renderRoster() {
+        const list = document.getElementById('character-roster');
+        list.innerHTML = '';
+        CHARACTERS.forEach((char) => {
+          const met = this.metCharacterIds.has(char.id);
+          const li = document.createElement('li');
+          li.className =
+            'flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/75 border border-slate-700/60';
+          li.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span>${char.emoji}</span>
+              <span class="font-medium text-slate-100 truncate">${char.name}</span>
+            </div>
+            <span class="text-[10px] ${met ? 'text-emerald-400 font-semibold' : 'text-slate-400'}">
+              ${met ? '✓ Met' : 'Waiting'}
+            </span>
+          `;
+          list.appendChild(li);
+        });
+        document.getElementById('talked-counter').textContent = `${this.metCharacterIds.size} / 5 Met`;
+      }
+
+      drawRadar() {
+        const ctx = this.radarCtx;
+        const w = this.radarCanvas.width;
+        const h = this.radarCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const scale = (w / 2 - 12) / 21;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Plaza ring
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20.5 * scale, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Central Tree
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 5 Characters
+        CHARACTERS.forEach((char) => {
+          const nx = cx + char.position.x * scale;
+          const ny = cy + char.position.z * scale;
+          ctx.fillStyle = '#' + char.accentColor.toString(16).padStart(6, '0');
+          ctx.beginPath();
+          ctx.arc(nx, ny, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Player dot
+        const px = cx + this.world.player.pos.x * scale;
+        const py = cy + this.world.player.pos.z * scale;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      openConversation(character) {
+        clearTimeout(this.farewellCloseTimer);
+        this.isDialogueOpen = true;
+        this.isProcessingTurn = true;
+        this.farewellPending = false;
+        this.activeChar = character;
+        this.conversationHistory = [];
+        this.keysPressed = {}; // Clear movement keys
+
+        this.metCharacterIds.add(character.id);
+        this.renderRoster();
+
+        // Reset input & farewell UI controls
+        const inputEl = document.getElementById('dlg-text-input');
+        inputEl.value = '';
+        inputEl.disabled = false;
+        document.getElementById('dlg-send-btn').classList.remove('hidden');
+        document.getElementById('dlg-finish-btn').classList.add('hidden');
+        document.getElementById('bye-hint-badge').innerHTML = 'Say <strong>"Bye"</strong> to wrap up';
+
+        // Populate Modal Header
+        document.getElementById('dlg-avatar').textContent = character.emoji;
+        document.getElementById('dlg-name').textContent = character.name;
+        document.getElementById('dlg-stall').textContent = character.stallName;
+        document.getElementById('dlg-role').textContent = character.role;
+        document.getElementById('dlg-messages').innerHTML = '';
+        document.getElementById('proximity-prompt').classList.add('hidden');
+        document.getElementById('dialogue-modal').classList.remove('hidden');
+
+        // Character Greets Player First (Text + Speech)
+        const greeting = character.greeting;
+        this.appendDialogueBubble('npc', character.name, greeting);
+        this.conversationHistory.push({ role: 'assistant', content: greeting });
+
+        this.setVoiceBanner('speaking', `${character.name} is speaking...`);
+        this.voice.speak(greeting, character, () => {
+          this.isProcessingTurn = false;
+          if (!this.isDialogueOpen || this.farewellPending) return;
+          this.beginVoiceCapture();
+        });
+      }
+
+      beginVoiceCapture() {
+        const micBtn = document.getElementById('mic-btn');
+        const inputEl = document.getElementById('dlg-text-input');
+
+        if (this.farewellPending || !this.isDialogueOpen) return;
+
+        if (!this.voice.speechSupported) {
+          micBtn.classList.remove('mic-pulse');
+          this.setVoiceBanner('idle', 'Type your reply below (SpeechRecognition unavailable in this browser).');
+          inputEl.focus();
+          return;
+        }
+
+        micBtn.classList.add('mic-pulse');
+        this.setVoiceBanner('listening', 'Listening... Speak your reply (or say "Bye" to end)');
+
+        const started = this.voice.startListening({
+          onInterim: (interim) => {
+            if (this.farewellPending) return;
+            inputEl.value = interim;
+            // Fast-path: if interim speech clearly says "bye" / "goodbye", trigger farewell immediately!
+            if (this.aiEngine.detectByeIntent(interim) && !this.isProcessingTurn && this.isDialogueOpen) {
+              this.voice.stopListening(true);
+              micBtn.classList.remove('mic-pulse');
+              inputEl.value = '';
+              this.handlePlayerTurn(interim);
+            }
+          },
+          onFinal: (finalTranscript) => {
+            micBtn.classList.remove('mic-pulse');
+            inputEl.value = '';
+            if (this.isDialogueOpen && !this.isProcessingTurn && !this.farewellPending) {
+              this.handlePlayerTurn(finalTranscript);
+            }
+          },
+          onError: (errCode) => {
+            micBtn.classList.remove('mic-pulse');
+            if (this.farewellPending) return;
+            if (errCode === 'not-allowed') {
+              this.setVoiceBanner('idle', 'Mic permission blocked — type your reply below!');
+            } else {
+              this.setVoiceBanner('idle', 'Click 🎤 to speak again, or type your reply below.');
+            }
+          },
+          onEnd: () => {
+            micBtn.classList.remove('mic-pulse');
+          }
+        });
+
+        if (!started) {
+          micBtn.classList.remove('mic-pulse');
+          this.setVoiceBanner('idle', 'Click 🎤 to speak, or type your reply below.');
+        }
+      }
+
+      async handlePlayerTurn(playerText) {
+        if (!this.activeChar || !this.isDialogueOpen) return;
+
+        // If farewell is already pending, any next-round interaction cleanly finishes and returns to market
+        if (this.farewellPending) {
+          this.completeFarewellExit();
+          return;
+        }
+
+        if (this.isProcessingTurn) return;
+        this.isProcessingTurn = true;
+        this.voice.stopListening(true);
+        document.getElementById('mic-btn').classList.remove('mic-pulse');
+
+        const char = this.activeChar;
+        this.appendDialogueBubble('player', 'You', playerText);
+        this.conversationHistory.push({ role: 'user', content: playerText });
+
+        // Check if player said "Bye" or any farewell variant -> Smooth exit flow
+        const saidBye = this.aiEngine.detectByeIntent(playerText);
+
+        if (saidBye) {
+          this.farewellPending = true;
+          document.getElementById('dlg-send-btn').classList.add('hidden');
+          document.getElementById('dlg-finish-btn').classList.remove('hidden');
+          document.getElementById('bye-hint-badge').innerHTML =
+            '<strong>Farewell</strong> &bull; Press <strong>E / Enter</strong> to exit';
+        }
+
+        this.setVoiceBanner(
+          'thinking',
+          saidBye ? `${char.name} is preparing a warm farewell...` : `${char.name} is thinking...`
+        );
+
+        const reply = await this.aiEngine.generateReply(
+          char,
+          this.conversationHistory,
+          playerText,
+          saidBye
+        );
+
+        if (!this.isDialogueOpen) return;
+
+        this.appendDialogueBubble('npc', char.name, reply);
+        this.conversationHistory.push({ role: 'assistant', content: reply });
+
+        if (saidBye) {
+          // Deliver warm farewell aloud and close smoothly right after speaking (or immediately on next round)
+          this.setVoiceBanner(
+            'speaking',
+            'Farewell — closing conversation after speaking, or press E / Enter / Finish to return to the market'
+          );
+
+          let closed = false;
+          const finishRound = () => {
+            if (closed || !this.isDialogueOpen) return;
+            closed = true;
+            this.completeFarewellExit();
+          };
+
+          // Safety fallback timer so even if speechSynthesis stalls, conversation closes smoothly
+          const fallbackDelay = Math.min(12000, Math.max(3200, reply.length * 70));
+          this.farewellCloseTimer = setTimeout(finishRound, fallbackDelay);
+
+          this.voice.speak(reply, char, () => {
+            this.isProcessingTurn = false;
+            clearTimeout(this.farewellCloseTimer);
+            this.farewellCloseTimer = setTimeout(finishRound, 650);
+          });
+        } else {
+          this.setVoiceBanner('speaking', `${char.name} is speaking...`);
+          this.voice.speak(reply, char, () => {
+            this.isProcessingTurn = false;
+            if (this.isDialogueOpen && !this.farewellPending) {
+              this.beginVoiceCapture();
+            }
+          });
+        }
+      }
+
+      completeFarewellExit() {
+        const departingName = this.activeChar ? this.activeChar.name : 'the villager';
+        this.closeConversation();
+        this.showToast(`Farewell from ${departingName}! Back to exploring the market.`);
+      }
+
+      closeConversation() {
+        clearTimeout(this.farewellCloseTimer);
+        this.voice.stopSpeaking();
+        this.voice.stopListening(true);
+        document.getElementById('mic-btn').classList.remove('mic-pulse');
+        document.getElementById('dlg-send-btn').classList.remove('hidden');
+        document.getElementById('dlg-finish-btn').classList.add('hidden');
+        document.getElementById('dialogue-modal').classList.add('hidden');
+        this.isDialogueOpen = false;
+        this.isProcessingTurn = false;
+        this.farewellPending = false;
+        this.conversationHistory = [];
+        this.keysPressed = {};
+        this.activeChar = null;
+      }
+
+      appendDialogueBubble(sender, label, text) {
+        const container = document.getElementById('dlg-messages');
+        const wrapper = document.createElement('div');
+        const isNpc = sender === 'npc';
+
+        wrapper.className = `flex flex-col ${isNpc ? 'items-start' : 'items-end'}`;
+        wrapper.innerHTML = `
+          <span class="text-[11px] font-semibold mb-1 px-1 ${isNpc ? 'text-amber-300' : 'text-sky-300'}">
+            ${label}
+          </span>
+          <div class="max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow ${
+            isNpc
+              ? 'bg-slate-800/95 text-slate-100 border border-amber-500/25 rounded-tl-sm'
+              : 'bg-sky-600/90 text-white rounded-tr-sm'
+          }">
+            ${this.escapeHTML(text)}
+          </div>
+        `;
+        container.appendChild(wrapper);
+        container.scrollTop = container.scrollHeight;
+      }
+
+      setVoiceBanner(state, message) {
+        const dot = document.getElementById('voice-state-indicator');
+        const txt = document.getElementById('voice-state-text');
+        txt.textContent = message;
+
+        const styles = {
+          speaking: 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0',
+          listening: 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping shrink-0',
+          thinking: 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-bounce shrink-0',
+          idle: 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0'
+        };
+        dot.className = styles[state] || styles.idle;
+      }
+
+      showToast(msg) {
+        const toast = document.getElementById('toast-banner');
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3600);
+      }
+
+      escapeHTML(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      startLoop() {
+        let lastTime = performance.now();
+        const startTime = lastTime;
+
+        const tick = (now) => {
+          const dt = Math.min(0.05, (now - lastTime) / 1000);
+          const elapsed = (now - startTime) / 1000;
+          lastTime = now;
+
+          this.world.update(dt, elapsed, this.keysPressed, this.isDialogueOpen, this.activeChar);
+          this.drawRadar();
+
+          // Update Proximity Interaction Prompt
+          if (!this.isDialogueOpen) {
+            const near = this.world.getNearestCharacter(3.6);
+            this.nearestChar = near;
+            const promptEl = document.getElementById('proximity-prompt');
+            if (near) {
+              document.getElementById('proximity-char-name').textContent = `Press E to talk to ${near.name}`;
+              document.getElementById('proximity-char-role').textContent = `${near.emoji} ${near.role} — ${near.stallName}`;
+              promptEl.classList.remove('hidden');
+            } else {
+              promptEl.classList.add('hidden');
+            }
+          }
+
+          requestAnimationFrame(tick);
+        };
+
+        requestAnimationFrame(tick);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      new ChristmasMarketGame();
+    });
+  </script>
+</body>
+</html>
